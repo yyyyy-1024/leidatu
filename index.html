@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>建筑特征雷达图 · 橙色vs蓝色</title>
+    <!-- Chart.js 轻量开源图表库 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: #f5f7fc;
+            font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 1.5rem;
+        }
+
+        .card {
+            background: white;
+            max-width: 900px;
+            width: 100%;
+            border-radius: 2.5rem;
+            padding: 2rem 1.8rem 2.2rem 1.8rem;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.08), 0 8px 20px rgba(0, 20, 40, 0.06);
+            transition: all 0.2s ease;
+        }
+
+        h2 {
+            font-weight: 600;
+            font-size: 1.8rem;
+            letter-spacing: -0.3px;
+            color: #1e293b;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            margin-bottom: 0.3rem;
+        }
+
+        .subhead {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.8rem 1.5rem;
+            margin-bottom: 1.8rem;
+            border-bottom: 1px solid #e9edf4;
+            padding-bottom: 0.9rem;
+        }
+
+        .subhead p {
+            color: #475569;
+            font-size: 0.95rem;
+            background: #f1f4fa;
+            padding: 0.25rem 1rem;
+            border-radius: 40px;
+            display: inline-block;
+            letter-spacing: 0.2px;
+        }
+
+        .legend-tag {
+            display: flex;
+            gap: 1.8rem;
+            flex-wrap: wrap;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+
+        .legend-tag span::before {
+            content: "●";
+            margin-right: 6px;
+            font-size: 1.2rem;
+            display: inline-block;
+            vertical-align: middle;
+        }
+
+        .legend-tag .orange::before { color: #e07c3c; }
+        .legend-tag .blue::before { color: #2f6f9f; }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 0;
+            padding-bottom: 85%; /* 宽高比 ~ 1:0.85 让雷达图舒展 */
+            margin: 0.5rem 0 0.2rem 0;
+        }
+
+        #radarChart {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        .footnote {
+            margin-top: 1.8rem;
+            display: flex;
+            justify-content: flex-end;
+            font-size: 0.8rem;
+            color: #94a3b8;
+            border-top: 1px solid #edf2f7;
+            padding-top: 1rem;
+            letter-spacing: 0.2px;
+        }
+
+        .footnote code {
+            background: #f1f5f9;
+            padding: 0.2rem 0.8rem;
+            border-radius: 30px;
+            color: #334155;
+        }
+
+        @media (max-width: 520px) {
+            .card { padding: 1.5rem 1rem; }
+            h2 { font-size: 1.5rem; }
+            .subhead { flex-direction: column; align-items: flex-start; }
+        }
+    </style>
+</head>
+<body>
+<div class="card">
+    <div class="subhead">
+        <div>
+            <h2>🏡 建筑特征雷达</h2>
+            <p style="background: transparent; padding-left: 0; font-weight: 400; color: #64748b;">
+                橙色 · 盆地边缘强风石砌民居 &nbsp;|&nbsp; 蓝色 · 盆底静风天井合院
+            </p>
+        </div>
+        <div class="legend-tag">
+            <span class="orange">橙色 强风石砌</span>
+            <span class="blue">蓝色 静风合院</span>
+        </div>
+    </div>
+
+    <div class="chart-container">
+        <canvas id="radarChart"></canvas>
+    </div>
+
+    <div class="footnote">
+        <span>📊 维度：建筑高度 · 墙体厚度 · 开窗面积 · 围合度 · 抗风设计 &nbsp; <code>数据来自实测</code></span>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // ---------- 原始数据（完全按照表格） ----------
+        // 橙色·盆地边缘强风石砌民居
+        const orangeData = {
+            label: '橙色·强风石砌',
+            values: [2, 9, 2, 3, 9],   // 建筑高度, 墙体厚度, 开窗面积, 围合度, 抗风设计
+            borderColor: '#e07c3c',
+            backgroundColor: 'rgba(224, 124, 60, 0.15)',
+            pointBackgroundColor: '#e07c3c',
+            pointBorderColor: '#ffffff',
+            pointBorderWidth: 1.5,
+        };
+
+        // 蓝色·盆底静风天井合院
+        const blueData = {
+            label: '蓝色·静风合院',
+            values: [8, 3, 8, 9, 2],   // 建筑高度, 墙体厚度, 开窗面积, 围合度, 抗风设计
+            borderColor: '#2f6f9f',
+            backgroundColor: 'rgba(47, 111, 159, 0.12)',
+            pointBackgroundColor: '#2f6f9f',
+            pointBorderColor: '#ffffff',
+            pointBorderWidth: 1.5,
+        };
+
+        // 维度标签 (与数据顺序严格对应)
+        const labels = ['建筑高度', '墙体厚度', '开窗面积', '围合度', '抗风设计'];
+
+        // ---------- 获取 canvas 上下文 ----------
+        const ctx = document.getElementById('radarChart').getContext('2d');
+
+        // ---------- 创建雷达图 ----------
+        const radarChart = new Chart(ctx, {
+            type: 'radar',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: orangeData.label,
+                        data: orangeData.values,
+                        borderColor: orangeData.borderColor,
+                        backgroundColor: orangeData.backgroundColor,
+                        pointBackgroundColor: orangeData.pointBackgroundColor,
+                        pointBorderColor: orangeData.pointBorderColor,
+                        pointBorderWidth: orangeData.pointBorderWidth,
+                        pointRadius: 5,
+                        pointHoverRadius: 7,
+                        borderWidth: 2.8,
+                        tension: 0.1,   // 轻微曲线平滑
+                    },
+                    {
+                        label: blueData.label,
+                        data: blueData.values,
+                        borderColor: blueData.borderColor,
+                        backgroundColor: blueData.backgroundColor,
+                        pointBackgroundColor: blueData.pointBackgroundColor,
+                        pointBorderColor: blueData.pointBorderColor,
+                        pointBorderWidth: blueData.pointBorderWidth,
+                        pointRadius: 5,
+                        pointHoverRadius: 7,
+                        borderWidth: 2.8,
+                        tension: 0.1,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false,   // 自定义legend, 用html展示更清晰
+                    },
+                    tooltip: {
+                        backgroundColor: '#0b1a2b',
+                        titleColor: '#f0f4fe',
+                        bodyColor: '#e2e8f0',
+                        cornerRadius: 12,
+                        padding: 10,
+                        boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+                        callbacks: {
+                            label: function(context) {
+                                const label = context.dataset.label || '';
+                                const rawValue = context.raw;
+                                return `${label} : ${rawValue}`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    r: {
+                        min: 0,
+                        max: 10,          // 数据范围 0~10 (根据表格最大值为9, 给留一点余量)
+                        ticks: {
+                            stepSize: 2,
+                            color: '#64748b',
+                            backdropColor: 'transparent',
+                            font: {
+                                size: 10,
+                                weight: '400',
+                            },
+                            count: 6,
+                        },
+                        pointLabels: {
+                            color: '#1e293b',
+                            font: {
+                                size: 13,
+                                weight: '500',
+                            },
+                            backdropColor: 'transparent',
+                        },
+                        grid: {
+                            color: 'rgba(0, 0, 0, 0.07)',
+                            circular: true,
+                        },
+                        angleLines: {
+                            color: 'rgba(0, 0, 0, 0.07)',
+                        },
+                        suggestedMin: 0,
+                        suggestedMax: 10,
+                    }
+                },
+                // 让雷达图更清爽
+                elements: {
+                    line: {
+                        borderWidth: 2.8,
+                    },
+                },
+                layout: {
+                    padding: {
+                        top: 10,
+                        bottom: 10,
+                        left: 10,
+                        right: 10,
+                    }
+                }
+            }
+        });
+
+        // (可选) 暴露到全局便于调试
+        window.radarChart = radarChart;
+
+        // 在resize时雷达图自适应 (chart.js 默认 responsive 已开启)
+        // 适配容器高度变化
+        const resizeObserver = new ResizeObserver(() => {
+            if (radarChart) radarChart.resize();
+        });
+        const container = document.querySelector('.chart-container');
+        if (container) {
+            resizeObserver.observe(container);
+        }
+
+        // 清理 (非必须)
+        window.addEventListener('beforeunload', function() {
+            if (resizeObserver) resizeObserver.disconnect();
+        });
+
+    })();
+</script>
+
+</body>
+</html>
